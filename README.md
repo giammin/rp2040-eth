@@ -178,3 +178,9 @@ python3 tests/live_ping.py "https://hc-ping.com/your-uuid-here"
 ```
 
 Design decisions, measured chip behavior, and future proposals are in [NOTES.md](NOTES.md).
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). You may use, modify, and redistribute this project,
+including for commercial purposes. If you distribute it, or a work derived from it, you must include the
+license and keep the attribution in the [NOTICE](NOTICE) file, which references this project.
