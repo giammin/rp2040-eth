@@ -69,7 +69,8 @@ drive on your PC. On macOS drives are under `/Volumes`, in Git Bash on Windows `
    sync
    ```
 
-6. Plug in the network cable. The first ping is sent within about a minute.
+6. Plug in the network cable. The first ping is sent within about a minute: the
+   [status light](#status-light) then flashes green.
 
 To update the program later, repeat only the copy of the `.py` files.
 
@@ -84,9 +85,29 @@ restarts by itself with the new values.
 | `PING_INTERVAL` | `60` | Seconds between pings, 60 or more. Must match the Period of the check |
 | `DNS_SERVER` | `1.1.1.1` | DNS server, as an IPv4 address |
 | `STATIC_IP`, `SUBNET_MASK`, `GATEWAY` | DHCP | Static address. Set all three |
+| `LED_INTERVAL` | `15` | Seconds between two flashes of the status light, 1 or more |
+| `LED_SENDING`, `LED_OK`, `LED_FAILED`, `LED_REJECTED` | see below | Colors of the status light |
 
 Do not remove `CIRCUITPY_SAFE_MODE_DELAY`: without it, a power flicker during startup can leave the
 board stuck until a manual reset.
+
+## Status light
+
+The RGB LED next to the RESET button flashes with the color of the current state.
+
+| Default color | Key | State |
+|---|---|---|
+| Blue, every second | `LED_SENDING` | Request in progress, usually for a few seconds |
+| Green | `LED_OK` | The last ping was accepted |
+| Red | `LED_FAILED` | The last ping failed: cable, router, Internet, or network chip |
+| Yellow | `LED_REJECTED` | The last ping was refused, or `settings.toml` has an invalid value |
+
+- The available colors are `red`, `green`, `blue`, `yellow`, `purple`, `cyan`, `white`, and `off`.
+- Except while sending, the light flashes every `LED_INTERVAL` seconds, starting as soon as the result is
+  known.
+- A light that stays on, or stays dark for longer than `LED_INTERVAL`, means that the program is not
+  running, unless the color of that state is `off`.
+- If a light setting is itself invalid, the default colors and interval are used to report it.
 
 ## Ping content
 
@@ -124,7 +145,8 @@ there is no second one.
 
 ## Troubleshooting
 
-With the board connected to the PC, open its serial port at 115200 baud.
+The [status light](#status-light) tells the kind of problem. For the details, connect the board to the PC
+and open its serial port at 115200 baud.
 
 - Windows: PuTTY or Thonny, on the COM port of the board. To list the ports in PowerShell:
 

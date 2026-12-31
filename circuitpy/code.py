@@ -11,9 +11,12 @@ import busio
 import digitalio
 import microcontroller
 import supervisor
+from neopixel_write import neopixel_write
 from watchdog import WatchDogMode
 
 from ch9120 import BAUDRATE, CH9120
+from led import (ACCEPTED, DEFAULT_COLORS, DEFAULT_INTERVAL, FAILED, REJECTED, SENDING,
+                 StatusLight)
 from pinger import Pinger
 from protocol import PingRejected, format_uptime, parse_ipv4
 
@@ -25,10 +28,10 @@ MINIMUM_INTERVAL = 60  # healthchecks.io drops pings above 5 per minute.
 
 
 def idle(seconds):
-    """Wait while keeping the watchdog fed."""
+    """Wait while keeping the watchdog fed and the light flashing."""
     while seconds > 0:
         microcontroller.watchdog.feed()
-        step = min(seconds, 1)
+        step = light.advance(min(seconds, 1))
         time.sleep(step)
         seconds -= step
 
@@ -40,10 +43,10 @@ def address_setting(name, default=""):
     return address
 
 
-def interval_setting():
-    text = str(os.getenv("PING_INTERVAL", "60"))
-    if not text.isdigit() or int(text) < MINIMUM_INTERVAL:
-        raise ValueError("PING_INTERVAL must be at least %d seconds" % MINIMUM_INTERVAL)
+def interval_setting(name, default, minimum):
+    text = str(os.getenv(name, default))
+    if not text.isdigit() or int(text) < minimum:
+        raise ValueError("%s must be at least %d seconds" % (name, minimum))
     return int(text)
 
 
@@ -51,6 +54,17 @@ def static_setting():
     if not os.getenv("STATIC_IP"):
         return None
     return tuple(address_setting(name) for name in ("STATIC_IP", "SUBNET_MASK", "GATEWAY"))
+
+
+def build_light():
+    pin = digitalio.DigitalInOut(board.GP25)
+    pin.switch_to_output(value=False)
+    return StatusLight(lambda color: neopixel_write(pin, color))
+
+
+def configure_light():
+    colors = {state: os.getenv(state, color) for state, color in DEFAULT_COLORS.items()}
+    light.configure(colors, interval_setting("LED_INTERVAL", DEFAULT_INTERVAL, 1))
 
 
 def build_pinger():
@@ -86,25 +100,34 @@ def run(pinger, interval):
             # The regular ping that follows turns the check green again.
             status = "power restored, " + status
             delay = POWER_LOSS_SECONDS
+        light.show(SENDING)
         try:
             print("Ping OK:", pinger.ping(status, failure=power_lost), "-", status)
+            light.show(ACCEPTED)
             power_lost = False
             failures = 0
         except PingRejected as error:
             print("Ping rejected, check PING_URL:", error)
+            light.show(REJECTED)
             power_lost = False
             failures = 0
         except Exception as error:  # An unattended device must keep trying.
             print("Ping failed:", repr(error))
+            light.show(FAILED)
             failures += 1
             delay = RETRY_SECONDS
         idle(delay)
     supervisor.reload()  # Unlike a reset, this preserves the uptime and the start cause.
 
 
+light = build_light()
 try:
-    settings = build_pinger(), interval_setting()
+    configure_light()  # First, so that the errors below use the chosen color.
+    settings = build_pinger(), interval_setting("PING_INTERVAL", 60, MINIMUM_INTERVAL)
 except ValueError as error:
     print("Error in settings.toml:", error)
+    light.show(REJECTED)
+    while True:  # Until the file is saved again, which restarts the program.
+        idle(1)
 else:
     run(*settings)

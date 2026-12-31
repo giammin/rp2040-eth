@@ -11,6 +11,9 @@ nobody is home. The URL can be changed without rebuilding the firmware.
   accepted by healthchecks.io (2026-12-31).
 - Done: power cut test; when the power is back, the ping reports `last start: power on`.
 - Done: short power outage test; both notifications arrived, down and up.
+- Done: status light on the RGB LED, installed on the board; the pings are still accepted, about 68
+  seconds apart (2026-12-31).
+- Done: all seven colors confirmed by eye on the board.
 - To do: nothing.
 
 ## Decision Log
@@ -45,6 +48,14 @@ nobody is home. The URL can be changed without rebuilding the firmware.
   seconds. In the healthchecks.io sources every status change produces a notification, so both arrive.
   A power-on is recognized by `POWER_ON` with an uptime below 10 seconds: the cause alone remains
   `POWER_ON` even after a program reload.
+- **Status light on the RGB LED (WS2812B, GP25).** The pin comes from the Waveshare demo and schematic;
+  `neopixel_write` is built into the firmware, so no library is needed. The color shows the outcome of the
+  last ping, because a flash on sending alone would look the same without Internet. It flashes instead of
+  staying on: the LED keeps its color without the processor, so a steady light would look healthy after a
+  crash. The flashes are driven by `idle()`, which also feeds the watchdog.
+- **Light interval and colors in `settings.toml`**, all optional, so that older settings files keep working.
+  Colors are names rather than RGB values, which keeps them easy to edit and equally dim.
+- **The program stays active when `settings.toml` is invalid**, to flash the error color. Before, it ended.
 - **Apache License 2.0.** It allows reuse and requires whoever distributes the project to keep the
   `NOTICE` file, which references this repository. Rejected: MIT, which only preserves the copyright
   notice.
@@ -53,6 +64,8 @@ nobody is home. The URL can be changed without rebuilding the firmware.
 
 ## Behavior measured on the board
 
+- The RGB LED expects red, green, blue. With green first, as in the Waveshare demo, accepted pings
+  flashed red.
 - `microcontroller.cpu.reset_reason` must be read before enabling the watchdog, which turns `SOFTWARE`
   into `WATCHDOG`. After a program reload the two cannot be told apart; `POWER_ON` is not affected.
 - CH9120: a reset within 0.5 s of `0x0D` (save) silently restores the factory settings; from 0.55 s

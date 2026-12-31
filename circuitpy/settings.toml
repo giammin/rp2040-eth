@@ -16,6 +16,15 @@ DNS_SERVER = "1.1.1.1"
 # SUBNET_MASK = "255.255.255.0"
 # GATEWAY = "192.168.1.1"
 
+# Status light: seconds between two flashes, 1 or more.
+LED_INTERVAL = 15
+
+# Color of each state: red, green, blue, yellow, purple, cyan, white, or off.
+LED_SENDING = "blue"     # Request in progress, one flash per second.
+LED_OK = "green"         # Last ping accepted.
+LED_FAILED = "red"       # No network, no Internet, or server unreachable.
+LED_REJECTED = "yellow"  # Ping refused, or invalid value in this file.
+
 # Do not remove. Without it, a power flicker during the first second after
 # power-on can leave the board stuck in safe mode until a manual reset.
 CIRCUITPY_SAFE_MODE_DELAY = 0.0

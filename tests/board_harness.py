@@ -9,7 +9,7 @@ import sys
 import types
 from unittest import mock
 
-from emulator import Emulator
+from emulator import Emulator, Pin
 
 CIRCUITPY = pathlib.Path(__file__).resolve().parent.parent / "circuitpy"
 # Appended, not prepended: code.py would otherwise shadow the stdlib module.
@@ -69,10 +69,13 @@ class DigitalInOut:
 def run_board(network, settings, seconds, on_reload=lambda: None, start_cause="RESET_PIN"):
     """Run code.py for a virtual duration, across the restarts it asks for.
 
-    Return (console output, chip).
+    Return (console output, chip). chip.light lists the colors sent to the RGB
+    LED, as (time, color) pairs.
     """
     chip = Emulator(network)
+    chip.light = []
     watchdog = Watchdog(chip)
+    light_pin = Pin(False)
 
     def sleep(duration):
         chip.idle(duration)
@@ -81,8 +84,13 @@ def run_board(network, settings, seconds, on_reload=lambda: None, start_cause="R
             raise PowerOff()
 
     def make_pin(name):
-        pin = {"GP17": chip.tcpcs, "GP18": chip.config, "GP19": chip.reset}[name]
+        pin = {"GP17": chip.tcpcs, "GP18": chip.config, "GP19": chip.reset,
+               "GP25": light_pin}[name]
         return DigitalInOut(pin)
+
+    def neopixel_write(pin, color):
+        assert pin._pin is light_pin and len(color) == 3
+        chip.light.append((chip.now, bytes(color)))
 
     def make_uart(tx, rx, baudrate, timeout, receiver_buffer_size):
         assert (tx, rx, baudrate) == ("GP20", "GP21", 9600)
@@ -102,11 +110,12 @@ def run_board(network, settings, seconds, on_reload=lambda: None, start_cause="R
         raise Restart()
 
     modules = {
-        "board": types.SimpleNamespace(**{"GP%d" % n: "GP%d" % n for n in range(17, 22)}),
+        "board": types.SimpleNamespace(**{"GP%d" % n: "GP%d" % n for n in (17, 18, 19, 20, 21, 25)}),
         "busio": types.SimpleNamespace(UART=make_uart),
         "digitalio": types.SimpleNamespace(DigitalInOut=make_pin,
                                            Pull=types.SimpleNamespace(UP="UP")),
         "microcontroller": types.SimpleNamespace(watchdog=watchdog, cpu=Cpu()),
+        "neopixel_write": types.SimpleNamespace(neopixel_write=neopixel_write),
         "supervisor": types.SimpleNamespace(reload=reload),
         "watchdog": types.SimpleNamespace(WatchDogMode=types.SimpleNamespace(RESET="RESET")),
     }

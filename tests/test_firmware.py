@@ -8,6 +8,18 @@ from networks import FakeInternet, http_reply
 URL = {"PING_URL": "https://hc-ping.com/abc", "PING_INTERVAL": "300"}
 HOUR = 3600
 
+# Colors of the RGB LED, as red, green, blue.
+OFF = b"\x00\x00\x00"
+BLUE = b"\x00\x00\x20"
+GREEN = b"\x00\x20\x00"
+RED = b"\x20\x00\x00"
+YELLOW = b"\x20\x14\x00"
+
+
+def pulses(chip, *colors):
+    """Return the times at which the LED was lit with one of the colors."""
+    return [time for time, color in chip.light if color in colors]
+
 
 class FirmwareTest(unittest.TestCase):
     def setUp(self):
@@ -198,6 +210,86 @@ class FirmwareTest(unittest.TestCase):
                 self.assertIn("settings.toml", output)
                 self.assertIn(expected, output)
                 self.assertEqual(self.internet.requests, [])
+
+    def assert_pulsing(self, chip, seconds):
+        """Check that the LED never stays on, nor dark for as long as after a crash."""
+        for (start, color), (end, _) in zip(chip.light, chip.light[1:]):
+            self.assertLess(end - start, 15.1 if color == OFF else 0.3)
+        self.assertLess(seconds - chip.light[-1][0], 15.1)
+
+    def test_light_is_blue_while_sending_then_green_every_15_seconds(self):
+        _, chip = run_board(self.internet, URL, 200)
+        blue, green = pulses(chip, BLUE), pulses(chip, GREEN)
+        self.assertEqual(blue[0], 0)
+        self.assertLess(blue[-1], green[0])
+        for previous, following in zip(blue, blue[1:]):
+            self.assertAlmostEqual(following - previous, 1, delta=0.1)
+        for previous, following in zip(green, green[1:]):
+            self.assertAlmostEqual(following - previous, 15, delta=0.1)
+        self.assertEqual(pulses(chip, RED, YELLOW), [])
+        self.assert_pulsing(chip, 200)
+
+    def test_light_is_red_without_a_network_and_green_once_it_is_back(self):
+        original = self.internet.udp
+
+        def udp(ip, port, data):
+            attempts.append(1)
+            self.internet.online = len(attempts) > 25
+            return original(ip, port, data)
+
+        attempts = []
+        self.internet.udp = udp
+        _, chip = run_board(self.internet, URL, HOUR)
+        self.assertEqual(len(pulses(chip, RED)), 2)  # One for each failed attempt.
+        self.assertLess(pulses(chip, RED)[-1], pulses(chip, GREEN)[0])
+        self.assert_pulsing(chip, HOUR)
+
+    def test_light_is_yellow_when_the_ping_is_rejected(self):
+        self.internet.reply = http_reply(body=b"OK (not found)")
+        _, chip = run_board(self.internet, URL, HOUR)
+        self.assertTrue(pulses(chip, YELLOW))
+        self.assertEqual(pulses(chip, GREEN, RED), [])
+        self.assert_pulsing(chip, HOUR)
+
+    def test_light_is_yellow_when_the_settings_are_invalid(self):
+        _, chip = run_board(self.internet, {"PING_URL": ""}, HOUR)
+        self.assertEqual(len(pulses(chip, YELLOW)), HOUR / 15)
+        self.assertEqual(pulses(chip, BLUE, GREEN, RED), [])
+        self.assert_pulsing(chip, HOUR)
+
+    def test_light_does_not_delay_the_pings(self):
+        run_board(self.internet, {**URL, "PING_INTERVAL": "60"}, HOUR)
+        self.assertEqual(len(self.internet.requests), 57)  # As many as without the light.
+
+    def test_light_interval_and_colors_are_configurable(self):
+        self.internet.reply = http_reply(body=b"OK (not found)")
+        _, chip = run_board(self.internet, {**URL, "LED_INTERVAL": "5", "LED_SENDING": "white",
+                                            "LED_REJECTED": "purple"}, 200)
+        purple = pulses(chip, b"\x20\x00\x20")
+        for previous, following in zip(purple, purple[1:]):
+            self.assertAlmostEqual(following - previous, 5, delta=0.1)
+        self.assertTrue(purple)
+        self.assertTrue(pulses(chip, b"\x20\x20\x20"))
+        self.assertEqual(pulses(chip, BLUE, GREEN, RED, YELLOW), [])
+
+    def test_light_can_be_turned_off_for_a_state(self):
+        _, chip = run_board(self.internet, {**URL, "LED_OK": "off"}, 200)
+        self.assertTrue(pulses(chip, BLUE))
+        self.assertEqual(pulses(chip, GREEN, RED, YELLOW), [])
+
+    def test_invalid_light_settings_are_shown_with_the_default_light(self):
+        for name, value in (("LED_INTERVAL", "0"), ("LED_INTERVAL", "often"), ("LED_OK", "pink")):
+            with self.subTest(name=name, value=value):
+                output, chip = run_board(self.internet, {**URL, "LED_REJECTED": "purple",
+                                                         name: value}, HOUR)
+                self.assertIn("settings.toml: " + name, output)
+                self.assertEqual(len(pulses(chip, YELLOW)), HOUR / 15)
+                self.assertEqual(self.internet.requests, [])
+
+    def test_other_invalid_settings_use_the_configured_light(self):
+        _, chip = run_board(self.internet, {"PING_URL": "", "LED_REJECTED": "purple"}, HOUR)
+        self.assertTrue(pulses(chip, b"\x20\x00\x20"))
+        self.assertEqual(pulses(chip, YELLOW), [])
 
 
 if __name__ == "__main__":
