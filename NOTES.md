@@ -45,6 +45,11 @@ nobody is home. The URL can be changed without rebuilding the firmware.
   seconds. In the healthchecks.io sources every status change produces a notification, so both arrive.
   A power-on is recognized by `POWER_ON` with an uptime below 10 seconds: the cause alone remains
   `POWER_ON` even after a program reload.
+- **Apache License 2.0.** It allows reuse and requires whoever distributes the project to keep the
+  `NOTICE` file, which references this repository. Rejected: MIT, which only preserves the copyright
+  notice.
+- **External pull requests are open, but only the owner updates `main`.** A GitHub ruleset blocks
+  everyone else, including future collaborators. The owner is exempt and commits directly on `main`.
 
 ## Behavior measured on the board
 
