@@ -1,0 +1,4 @@
+# Personal settings, with the real ping URL.
+settings.local.toml
+
+__pycache__/

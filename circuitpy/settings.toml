@@ -1,0 +1,21 @@
+# Edit and save this file: the board restarts with the new values.
+
+# Ping URL copied from healthchecks.io. An https:// URL is accepted, but the
+# request travels over plain HTTP because the Ethernet chip has no TLS.
+PING_URL = "https://hc-ping.com/your-uuid-here"
+
+# Seconds between pings, 60 or more. Must match the period of the check on
+# healthchecks.io.
+PING_INTERVAL = 60
+
+# DNS server, as an IPv4 address.
+DNS_SERVER = "1.1.1.1"
+
+# DHCP is used by default. Uncomment all three lines for a static address.
+# STATIC_IP = "192.168.1.50"
+# SUBNET_MASK = "255.255.255.0"
+# GATEWAY = "192.168.1.1"
+
+# Do not remove. Without it, a power flicker during the first second after
+# power-on can leave the board stuck in safe mode until a manual reset.
+CIRCUITPY_SAFE_MODE_DELAY = 0.0
