@@ -75,6 +75,7 @@ class HttpTest(unittest.TestCase):
         lines = request.split(b"\r\n")
         self.assertEqual(lines[0], b"POST /abc HTTP/1.0")
         self.assertIn(b"Host: hc-ping.com", lines)
+        self.assertIn(b"User-Agent: rp2040-eth", lines)
         self.assertIn(b"Content-Length: 5", lines)
         self.assertTrue(request.endswith(b"\r\n\r\nhello"))
 

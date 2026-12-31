@@ -96,7 +96,7 @@ def build_request(host, port, path, body):
     """Build a POST request with an ASCII body. HTTP/1.0 rules out chunked replies."""
     if port != 80:
         host = "%s:%d" % (host, port)
-    return ("POST %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: rp2040-eth-ping\r\n"
+    return ("POST %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: rp2040-eth\r\n"
             "Content-Type: text/plain\r\nContent-Length: %d\r\n"
             "Connection: close\r\n\r\n%s" % (path, host, len(body), body)).encode()
 
